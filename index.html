@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مقرأتي</title>
+    <!-- Libraries for saving as PDF and Image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cloudflare.com"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f4f8; color: #333; display: flex; justify-content: center; padding: 20px; }
+        .container { background-color: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 100%; max-width: 500px; border-top: 8px solid #0056b3; }
+        h1 { color: #0056b3; text-align: center; margin-bottom: 25px; font-size: 28px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #0056b3; }
+        input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; text-align: center; }
+        .checkbox-group { margin: 20px 0; display: flex; align-items: center; gap: 10px; }
+        button { width: 100%; padding: 12px; background-color: #0056b3; color: white; border: none; border-radius: 6px; font-size: 18px; cursor: pointer; transition: background 0.3s; font-weight: bold; margin-bottom: 10px; }
+        button:hover { background-color: #003d80; }
+        .action-buttons { display: none; margin-top: 15px; gap: 10px; flex-direction: column; }
+        .png-btn { background-color: #28a745; }
+        .png-btn:hover { background-color: #218838; }
+        .pdf-btn { background-color: #17a2b8; }
+        .pdf-btn:hover { background-color: #138496; }
+        table { width: 100%; margin-top: 25px; border-collapse: collapse; display: none; background: white; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: center; }
+        th { background-color: #0056b3; color: white; }
+        tr:nth-child(even) { background-color: #f2f9ff; }
+        #secondSurahSection { display: none; margin-top: 15px; padding: 15px; border: 1px dashed #0056b3; border-radius: 8px; background-color: #fafcfe; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>مقرأتي</h1>
+    <div class="form-group">
+        <label>إسم السورة</label>
+        <input type="text" id="surah1" placeholder="مثال: البقرة">
+    </div>
+    <div class="form-group">
+        <label>رقم الآية بداية الربع</label>
+        <input type="number" id="startVerse">
+    </div>
+    <div class="checkbox-group">
+        <input type="checkbox" id="splitToggle" onchange="toggleSecondSurah()">
+        <label for="splitToggle" style="cursor:pointer;">الربع ممتد لسورة أخرى؟</label>
+    </div>
+    <div id="secondSurahSection">
+        <div class="form-group">
+            <label>رقم آخر آية في السورة الحالية</label>
+            <input type="number" id="lastVerseSurah1">
+        </div>
+        <div class="form-group">
+            <label>إسم السورة الثانية</label>
+            <input type="text" id="surah2" placeholder="مثال: آل عمران">
+        </div>
+    </div>
+    <div class="form-group">
+        <label id="endLabel">رقم الآية نهاية الربع</label>
+        <input type="number" id="endVerse">
+    </div>
+
+    <button onclick="generateTable()">تقسيم الآيات</button>
+    
+    <div id="actionButtons" class="action-buttons">
+        <button class="png-btn" onclick="saveAsImage()">حفظ كصورة PNG</button>
+        <button class="pdf-btn" onclick="saveAsPDF()">حفظ كملف PDF</button>
+    </div>
+
+    <div id="tableContainer">
+        <table id="resultTable">
+            <thead>
+                <tr>
+                    <th>اليوم</th>
+                    <th>رقم الآيات</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    function toggleSecondSurah() {
+        const section = document.getElementById('secondSurahSection');
+        const endLabel = document.getElementById('endLabel');
+        const isChecked = document.getElementById('splitToggle').checked;
+        section.style.display = isChecked ? 'block' : 'none';
+        endLabel.innerText = isChecked ? 'رقم آية نهاية الربع في السورة الثانية' : 'رقم الآية نهاية الربع';
+    }
+
+    function generateTable() {
+        const s1Name = document.getElementById('surah1').value || "السورة";
+        const start = parseInt(document.getElementById('startVerse').value);
+        const end = parseInt(document.getElementById('endVerse').value);
+        const isSplit = document.getElementById('splitToggle').checked;
+
+        let allVerses = [];
+        if (isSplit) {
+            const lastS1 = parseInt(document.getElementById('lastVerseSurah1').value);
+            const s2Name = document.getElementById('surah2').value || "السورة التالية";
+            for (let i = start; i <= lastS1; i++) allVerses.push(`${s1Name} ${i}`);
+            for (let i = 1; i <= end; i++) allVerses.push(`${s2Name} ${i}`);
+        } else {
+            for (let i = start; i <= end; i++) allVerses.push(i);
+        }
+
+        const days = ['الخميس', 'الجمعة', 'السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء'];
+        const total = allVerses.length;
+        if (isNaN(total) || total === 0) return alert("يرجى إدخال أرقام صحيحة");
+
+        const perDay = Math.floor(total / 7);
+        let remainder = total % 7;
+        const tableBody = document.getElementById('tableBody');
+        tableBody.innerHTML = '';
+        let currentIndex = 0;
+
+        days.forEach((day) => {
+            let count = perDay + (remainder > 0 ? 1 : 0);
+            remainder--;
+            let dayVerses = allVerses.slice(currentIndex, currentIndex + count);
+            let displayRange = dayVerses.length > 0 ? (dayVerses.length === 1 ? dayVerses[0] : `${dayVerses[0]} - ${dayVerses[dayVerses.length-1]}`) : "";
+            tableBody.innerHTML += `<tr><td><strong>${day}</strong></td><td>${displayRange}</td></tr>`;
+            currentIndex += count;
+        });
+
+        document.getElementById('resultTable').style.display = 'table';
+        document.getElementById('actionButtons').style.display = 'flex';
+    }
+
+    function saveAsImage() {
+        const element = document.getElementById('resultTable');
+        html2canvas(element).then(canvas => {
+            const link = document.createElement('a');
+            link.download = 'maqrati_schedule.png';
+            link.href = canvas.toDataURL();
+            link.click();
+        });
+    }
+
+    function saveAsPDF() {
+        const { jsPDF } = window.jspdf;
+        const element = document.getElementById('resultTable');
+        html2canvas(element).then(canvas => {
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const imgProps = pdf.getImageProperties(imgData);
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+            pdf.addImage(imgData, 'PNG', 0, 10, pdfWidth, pdfHeight);
+            pdf.save("maqrati_schedule.pdf");
+        });
+    }
+</script>
+
+</body>
+</html>
